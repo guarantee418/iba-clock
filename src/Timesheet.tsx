@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Row } from './backend';
 import { adminMovePunch, adminPunch, approvalsFor, approve, punchesFor, unapprove, voidPunch, type Approval, type Boot, type Staff } from './store';
 import { FLAG_TEXT, fmtDay, fmtHours, fmtTime, periodOf, punchTime, shiftsFrom, totals, ymd, type Kind, type Shift } from './time';
+import { ask, CountUp, Skeleton } from './motion';
 
 const KIND_TEXT: Record<string, string> = { in: 'Clock in', out: 'Clock out', break_start: 'Break start', break_end: 'Break end' };
 
@@ -42,11 +43,11 @@ export function PersonTimesheet({ boot, person, admin = false, onBack, initialOf
         </div>
       </div>
       {error && <div className="note error">{error}</div>}
-      {!shifts ? <div className="card muted">Loading…</div> : (
+      {!shifts ? <><Skeleton rows={1} /><Skeleton rows={4} /></> : (
         <>
           <div className="summary">
-            <div><b>{fmtHours(t!.total)}</b><span>hours this period</span></div>
-            {t!.weeks.map((w, i) => <div key={i} className={w > 40 * 3600000 ? 'over' : ''}><b>{fmtHours(w)}</b><span>week {i + 1}{w > 40 * 3600000 ? ' · over 40' : ''}</span></div>)}
+            <div><b><CountUp value={t!.total} format={fmtHours} /></b><span>hours this period</span></div>
+            {t!.weeks.map((w, i) => <div key={i} className={w > 40 * 3600000 ? 'over' : ''}><b><CountUp value={w} format={fmtHours} /></b><span>week {i + 1}{w > 40 * 3600000 ? ' · over 40' : ''}</span></div>)}
             <div className={approval ? 'ok' : ''}><b>{approval ? 'Approved' : 'Not approved'}</b><span>{approval ? `by ${approval.by} ${new Date(approval.at).toLocaleDateString()}` : 'by an admin'}</span></div>
           </div>
           {admin && (
@@ -102,7 +103,7 @@ function PunchList({ punches, by, onChange }: { punches: Row[]; by: string; onCh
             await adminMovePunch(p, d, by); onChange();
           }} />
           {typeof p.Lat === 'number' && <a className="small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${p.Lat},${p.Lng}`}>map</a>}
-          <button className="link danger small" onClick={async () => { if (confirm('Remove this punch? It stays in the record as removed.')) { await voidPunch(p, by); onChange(); } }}>remove</button>
+          <button className="link danger small" onClick={async () => { if (await ask('Remove this punch?', { detail: 'It stays in the record as removed.', yes: 'Remove' })) { await voidPunch(p, by); onChange(); } }}>remove</button>
         </li>
       ))}
     </ul>

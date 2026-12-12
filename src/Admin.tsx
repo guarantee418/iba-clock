@@ -3,6 +3,7 @@ import type { Row } from './backend';
 import { approvalsFor, getLocation, punchesBetween, saveJob, saveLocation, saveSettings, saveStaff, type Approval, type Boot, type Job, type Location, type Staff } from './store';
 import { PersonTimesheet } from './Timesheet';
 import { addDays, FLAG_TEXT, fmtDay, fmtHours, fmtTime, periodOf, shiftsFrom, statusOf, totals, ymd, type Settings } from './time';
+import { Skeleton } from './motion';
 
 const byPerson = (rows: Row[]) => {
   const m = new Map<string, Row[]>();
@@ -17,7 +18,7 @@ export function NowScreen({ boot }: { boot: Boot }) {
   const load = () => punchesBetween(addDays(ymd(new Date()), -1), ymd(new Date())).then(setRows).catch((e) => setError(e.message));
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, []);
   if (error) return <div className="note error">{error}</div>;
-  if (!rows) return <div className="card muted">Loading…</div>;
+  if (!rows) return <Skeleton rows={4} />;
   const map = byPerson(rows);
   const list = boot.staff.filter((s) => s.active).map((s) => ({ s, ...statusOf(shiftsFrom(map.get(s.email) ?? [])) }));
   const on = list.filter((x) => x.state !== 'out');
@@ -92,7 +93,7 @@ export function TimesheetsScreen({ boot }: { boot: Boot }) {
         </div>
         <button className="btn" onClick={exportCsv} disabled={!rows}>Export for payroll (CSV)</button>
       </div>
-      {!rows ? <div className="card muted">Loading…</div> : (
+      {!rows ? <Skeleton rows={4} /> : (
         <div className="grid-wrap">
           <table className="grid">
             <thead>

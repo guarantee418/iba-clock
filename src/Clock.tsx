@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { checkSite, getLocation, punch, recentPunches, type Boot } from './store';
+import { burstFrom, CountUp, HoldButton, Skeleton } from './motion';
 import { fmtHours, fmtTime, shiftsFrom, statusOf, type Kind, type Shift } from './time';
 
 /** The staff screen: one big button. */
@@ -15,7 +16,7 @@ export function ClockScreen({ boot }: { boot: Boot }) {
   const load = () => recentPunches(me.email).then((p) => setShifts(shiftsFrom(p))).catch((e) => setMsg({ kind: 'error', text: e.message }));
   useEffect(() => { load(); const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
 
-  if (!shifts) return <div className="card muted">Loading…</div>;
+  if (!shifts) return <div className="clock"><Skeleton rows={2} /><Skeleton rows={1} card={false} /></div>;
   const { state, shift } = statusOf(shifts);
 
   const doPunch = async (kind: Kind) => {
@@ -42,6 +43,8 @@ export function ClockScreen({ boot }: { boot: Boot }) {
       if (check?.inside === 0) setMsg({ kind: 'warn', text: `${done}. You were about ${check.feet} ft from ${check.site?.name}, so this will be checked by an admin.` });
       else if (check?.inside === -1 && (kind === 'in' || kind === 'out')) setMsg({ kind: 'warn', text: `${done}, without a location. An admin may ask about it.` });
       else setMsg({ kind: 'ok', text: `${done} at ${fmtTime(new Date())}.` });
+      if (kind === 'in' || kind === 'out') burstFrom(document.querySelector('.status-card'), { count: 26, spread: 2.4, colors: ['#ffde17', '#ffffff', '#00a862', '#b98ee0'] });
+      navigator.vibrate?.(20);
       await load();
     } catch (e: any) { setMsg({ kind: 'error', text: e.message }); }
     setBusy(null);
@@ -50,11 +53,11 @@ export function ClockScreen({ boot }: { boot: Boot }) {
   const jobName = (k: string) => boot.jobs.find((j) => j.key === k)?.name;
   return (
     <div className="clock">
-      <div className={`status-card ${state}`}>
-        <div className="status-label">{state === 'out' ? 'Clocked out' : state === 'break' ? 'On break' : 'On the clock'}</div>
+      <div key={state} className={`status-card ${state}`}>
+        <div className="status-label">{state === 'in' && <span className="live-dot" aria-hidden="true" />}{state === 'out' ? 'Clocked out' : state === 'break' ? 'On break' : 'On the clock'}</div>
         {shift && (
           <>
-            <div className="status-big">{fmtHours(shift.worked)}</div>
+            <div className="status-big"><CountUp value={shift.worked} format={fmtHours} ms={900} /></div>
             <div className="status-sub">since {fmtTime(shift.start)}{jobName(shift.job) ? ` · ${jobName(shift.job)}` : ''}</div>
           </>
         )}
@@ -72,13 +75,14 @@ export function ClockScreen({ boot }: { boot: Boot }) {
       <div className="actions">
         {state === 'out' && <button className="big-btn in" disabled={!!busy} onClick={() => doPunch('in')}>Clock In</button>}
         {state === 'in' && <>
-          <button className="big-btn out" disabled={!!busy} onClick={() => doPunch('out')}>Clock Out</button>
+          {busy ? <button className="big-btn out" disabled>Clock Out</button>
+            : <HoldButton className="big-btn out" ms={700} hint="Press and hold to clock out" onConfirm={() => doPunch('out')}>Hold to Clock Out</HoldButton>}
           <button className="btn wide" disabled={!!busy} onClick={() => doPunch('break_start')}>Start Break</button>
         </>}
         {state === 'break' && <button className="big-btn in" disabled={!!busy} onClick={() => doPunch('break_end')}>End Break</button>}
       </div>
-      {busy && <div className="note">{busy}</div>}
-      {msg && <div className={`note ${msg.kind}`}>{msg.text}</div>}
+      {busy && <div className="note busy">{busy}</div>}
+      {msg && <div key={msg.text} className={`note ${msg.kind}`} role="status">{msg.text}</div>}
       <p className="fine">Your location is checked only when you clock in or out, never in between.</p>
     </div>
   );
