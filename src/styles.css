@@ -149,3 +149,25 @@ table.grid { border-collapse: collapse; width: 100%; font-variant-numeric: tabul
   .sheet-head h2 { font-size: 26px; }
   .grid th, .grid td { padding: 6px; }
 }
+
+/* ---------- motion (motion.tsx; all of it stops for reduced-motion) ---------- */
+:root { --mk-accent: var(--kings-purple); --mk-surface: var(--surface); --mk-ink: var(--text); --mk-line: var(--line); --mk-danger: var(--red); --mk-done: var(--green); }
+/* Tabs: the gold underline slides to the open tab. */
+.tabs.slide-one::before { top: auto; bottom: 0; height: 3px; transform: translateX(var(--sx)); border-radius: 2px; background: var(--kings-gold); }
+.tabs.slide-one > a.active { border-bottom-color: transparent; }
+.tabs > a { transition: color 0.2s; }
+.main > * { animation: mk-rise 0.35s var(--mk-out) both; }
+/* The status card springs in when it changes (clocked in, on break, clocked out). */
+.status-card { animation: mk-grow 0.45s var(--mk-spring) both; }
+.live-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #3ee08f; margin-right: 10px; vertical-align: 4px; box-shadow: 0 0 0 0 rgb(62 224 143 / 60%); animation: live 1.8s ease-out infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 10px rgb(62 224 143 / 0%); } 100% { box-shadow: 0 0 0 0 rgb(62 224 143 / 0%); } }
+.big-btn, .btn { transition: transform 0.3s var(--mk-spring), background 0.15s ease; }
+.big-btn:active:not(:disabled), .btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 0.08s; }
+/* Hold to clock out: the button fills from left to right while held. */
+.big-btn.mk-hold .mk-hold-fill { background: #000; opacity: 0.22; }
+.note { animation: mk-rise 0.3s var(--mk-spring) both; }
+.note.busy { background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent); background-size: 200% 100%; animation: mk-rise 0.3s var(--mk-spring) both, mk-shimmer 1.2s linear infinite; }
+.day, .person, .summary > div { animation: mk-rise 0.35s var(--mk-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .main > *, .status-card, .live-dot, .note, .note.busy, .day, .person, .summary > div { animation: none !important; }
+}
