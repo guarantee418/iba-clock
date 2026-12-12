@@ -171,3 +171,13 @@ table.grid { border-collapse: collapse; width: 100%; font-variant-numeric: tabul
 @media (prefers-reduced-motion: reduce) {
   .main > *, .status-card, .live-dot, .note, .note.busy, .day, .person, .summary > div { animation: none !important; }
 }
+
+/* Nested corners. A rounded box sitting inside another one looks right when its corner is the outer
+   corner minus the gap between their edges (padding + border). Roomy padding pushes that toward 0,
+   so it never goes below --r-min. A container sets --r-in once; what sits inside it uses var(--r-in). */
+:root { --r-min: 6px; }
+.card { --r-in: max(var(--r-min), calc(12px - 17px)); } /* 16px padding + 1px border */
+.person { --r-in: max(var(--r-min), calc(12px - 13px)); }
+.btn, .input { border-radius: var(--r-in, 8px); }
+.note { border-radius: var(--r-in, 10px); }
+.edit-row.new { border-radius: var(--r-in, 8px); }
