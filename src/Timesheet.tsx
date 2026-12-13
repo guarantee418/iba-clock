@@ -35,7 +35,7 @@ export function PersonTimesheet({ boot, person, admin = false, onBack, initialOf
     <div className="sheet">
       <div className="sheet-head">
         {onBack && <button className="btn" onClick={onBack}>← All staff</button>}
-        <h2>{admin ? person.name : 'My Time'}</h2>
+        <h2>{admin ? person.name || person.email : 'My Time'}</h2>
         <div className="period-nav">
           <button className="btn" onClick={() => setOffset(offset - 1)}>‹</button>
           <span>{fmtDay(period.start, { month: 'short', day: 'numeric' })} – {fmtDay(period.end, { month: 'short', day: 'numeric', year: 'numeric' })}</span>

@@ -57,7 +57,7 @@ export function ClockScreen({ boot }: { boot: Boot }) {
         <div className="status-label">{state === 'in' && <span className="live-dot" aria-hidden="true" />}{state === 'out' ? 'Clocked out' : state === 'break' ? 'On break' : 'On the clock'}</div>
         {shift && (
           <>
-            <div className="status-big"><CountUp value={shift.worked} format={fmtHours} ms={900} /></div>
+            <div className="status-big"><CountUp value={shift.worked} format={fmtHours} /></div>
             <div className="status-sub">since {fmtTime(shift.start)}{jobName(shift.job) ? ` · ${jobName(shift.job)}` : ''}</div>
           </>
         )}

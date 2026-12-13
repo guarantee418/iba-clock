@@ -15,13 +15,16 @@ const byPerson = (rows: Row[]) => {
 export function NowScreen({ boot }: { boot: Boot }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = () => punchesBetween(addDays(ymd(new Date()), -1), ymd(new Date())).then(setRows).catch((e) => setError(e.message));
+  // A week back, so someone who clocked in days ago and never clocked out still shows up below.
+  const load = () => punchesBetween(addDays(ymd(new Date()), -7), ymd(new Date())).then(setRows).catch((e) => setError(e.message));
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, []);
   if (error) return <div className="note error">{error}</div>;
   if (!rows) return <Skeleton rows={4} />;
   const map = byPerson(rows);
   const list = boot.staff.filter((s) => s.active).map((s) => ({ s, ...statusOf(shiftsFrom(map.get(s.email) ?? [])) }));
   const on = list.filter((x) => x.state !== 'out');
+  // Their latest shift never got a clock-out (left open too long, or a new clock-in came first).
+  const forgot = list.flatMap(({ s }) => { const last = shiftsFrom(map.get(s.email) ?? []).at(-1); return last?.flags.includes('missing-out') && !last.end ? [{ s, shift: last }] : []; });
   return (
     <div className="sheet">
       <div className="sheet-head"><h2>Who's In</h2><button className="btn" onClick={load}>Refresh</button></div>
@@ -30,14 +33,27 @@ export function NowScreen({ boot }: { boot: Boot }) {
         {on.map(({ s, state, shift }) => (
           <div key={s.key} className="person">
             <span className="dot" style={{ background: s.color }} />
-            <b>{s.name}</b>
+            <b>{s.name || s.email}</b>
             <span className={`pill ${state}`}>{state === 'break' ? 'On break' : 'Working'}</span>
             <span className="muted">since {fmtTime(shift!.start)} · {fmtHours(shift!.worked)}{boot.jobs.find((j) => j.key === shift!.job) ? ` · ${boot.jobs.find((j) => j.key === shift!.job)!.name}` : ''}</span>
             {shift!.flags.filter((f) => f !== 'admin').map((f) => <span key={f} className={`flag ${f}`}>{FLAG_TEXT[f]}</span>)}
           </div>
         ))}
       </div>
-      <p className="fine">{list.length - on.length} other staff clocked out.</p>
+      {forgot.length > 0 && <>
+        <h3 className="forgot-head">Didn't clock out</h3>
+        <div className="people">
+          {forgot.map(({ s, shift }) => (
+            <div key={s.key} className="person">
+              <span className="dot" style={{ background: s.color }} />
+              <b>{s.name || s.email}</b>
+              <span className="flag missing-out">{FLAG_TEXT['missing-out']}</span>
+              <span className="muted">clocked in {fmtDay(shift.day)} at {fmtTime(shift.start)} · fix it in Timesheets</span>
+            </div>
+          ))}
+        </div>
+      </>}
+      <p className="fine">{list.length - on.length - forgot.length} other staff clocked out.</p>
     </div>
   );
 }
@@ -102,7 +118,7 @@ export function TimesheetsScreen({ boot }: { boot: Boot }) {
             <tbody>
               {data.map(({ s, t, flags, approved }) => (
                 <tr key={s.key} onClick={() => setPerson(s)}>
-                  <td className="name"><span className="dot" style={{ background: s.color }} />{s.name}</td>
+                  <td className="name"><span className="dot" style={{ background: s.color }} />{s.name || s.email}</td>
                   {period.days.map((d) => <td key={d} className={t.byDay[d] ? 'has' : ''}>{t.byDay[d] ? fmtHours(t.byDay[d]) : '–'}</td>)}
                   <td className={`total ${t.weeks.some((w) => w > 40 * 3600000) ? 'over' : ''}`}>{fmtHours(t.total)}</td>
                   <td>{flags ? <span className="flag outside">{flags}</span> : ''}</td>
