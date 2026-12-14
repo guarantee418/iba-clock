@@ -1,5 +1,5 @@
 import { backend, type Row } from './backend';
-import { DEFAULT_SETTINGS, feetBetween, ymd, type Kind, type Period, type Settings } from './time';
+import { DEFAULT_SETTINGS, feetBetween, trustPunches, ymd, type Kind, type Period, type Settings } from './time';
 
 export type Staff = { key: string; name: string; email: string; role: 'admin' | 'staff'; active: boolean; defaultJob: string; color: string };
 export type Location = { key: string; name: string; lat: number; lng: number; radius: number; mode: 'block' | 'flag'; active: boolean };
@@ -14,6 +14,9 @@ const staffOf = (r: Row): Staff => ({ key: r.Key, name: r.Title, email: (r.Email
 const locationOf = (r: Row): Location => ({ key: r.Key, name: r.Title, lat: r.Lat, lng: r.Lng, radius: r.Radius ?? 600, mode: r.Mode === 'block' ? 'block' : 'flag', active: r.Active !== 0 });
 const jobOf = (r: Row): Job => ({ key: r.Key, name: r.Title, location: r.LocationKey ?? '', active: r.Active !== 0 });
 
+/** Admin emails, filled in by bootstrap(); punches they created or changed are trusted as written. */
+let admins = new Set<string>();
+
 export async function bootstrap() {
   const [me, staff, locations, jobs, settingsRows] = await Promise.all([
     backend.me(), backend.rows('Staff'), backend.rows('Locations'), backend.rows('Jobs'), backend.rows('Settings', { eq: { Key: 'main' } }),
@@ -21,19 +24,23 @@ export async function bootstrap() {
   let settings = DEFAULT_SETTINGS;
   try { if (settingsRows[0]?.Json) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(settingsRows[0].Json) }; } catch { /* keep defaults */ }
   const all = staff.map(staffOf).sort((a, b) => a.name.localeCompare(b.name));
+  admins = new Set(all.filter((s) => s.role === 'admin').map((s) => s.email));
   return { me, self: all.find((s) => s.email === me.email) ?? null, staff: all,
     locations: locations.map(locationOf), jobs: jobs.map(jobOf).sort((a, b) => a.name.localeCompare(b.name)), settings };
 }
 export type Boot = Awaited<ReturnType<typeof bootstrap>>;
 
 // ---------- Punches ----------
-export const punchesFor = (email: string, p: Period) => backend.rows('Punches', { eq: { PersonEmail: email }, ge: { Day: p.start }, le: { Day: p.end } });
+const mine = (email: string) => (rows: Row[]) => trustPunches(rows, admins).filter((r) => String(r.PersonEmail).toLowerCase() === email.toLowerCase());
+
+export const punchesFor = (email: string, p: Period) =>
+  backend.rows('Punches', { eq: { PersonEmail: email }, ge: { Day: p.start }, le: { Day: p.end } }).then(mine(email));
 /** Everyone's punches in a range (admins: SharePoint only returns other people's rows to owners). */
-export const punchesBetween = (start: string, end: string) => backend.rows('Punches', { ge: { Day: start }, le: { Day: end } });
+export const punchesBetween = (start: string, end: string) => backend.rows('Punches', { ge: { Day: start }, le: { Day: end } }).then((r) => trustPunches(r, admins));
 /** Last few days of my punches, enough to know if I'm on the clock. */
 export const recentPunches = (email: string) => {
   const d = new Date(); d.setDate(d.getDate() - 2);
-  return backend.rows('Punches', { eq: { PersonEmail: email }, ge: { Day: ymd(d) } });
+  return backend.rows('Punches', { eq: { PersonEmail: email }, ge: { Day: ymd(d) } }).then(mine(email));
 };
 
 export type Fix = { lat: number; lng: number; accuracy: number } | null;

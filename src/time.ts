@@ -24,11 +24,34 @@ export function periodOf(date: string, s: Settings, offset = 0): Period {
   return { start, end: days[days.length - 1], days };
 }
 
+/**
+ * Staff can add Punches rows, so a row made outside the app could carry any At, PersonEmail or Day.
+ * For rows a staff member created: the person is whoever created it, the time is SharePoint's own
+ * (unless an admin changed it later), and the day follows that time. Anything rewritten is marked
+ * _forged so the timesheet flags it. Rows with no known creator (demo data) are left as they are.
+ */
+export function trustPunches(rows: Row[], adminSet: Set<string>): Row[] {
+  return rows.map((p) => {
+    const by = p._createdBy;
+    if (!by || adminSet.has(by)) return p;
+    const r: Row = { ...p };
+    if (String(r.PersonEmail ?? '').toLowerCase() !== by) { r.PersonEmail = by; r._forged = true; }
+    const adminTouched = !!r._modifiedBy && adminSet.has(r._modifiedBy);
+    if (r.At && !adminTouched) { delete r.At; r._forged = true; }
+    if (!adminTouched) {
+      const t = new Date(r._created);
+      // The phone writes Day a moment before SharePoint stamps the row, so allow a few minutes either side of midnight.
+      const ok = [0, -10, 10].map((m) => ymd(new Date(t.getTime() + m * 60_000)));
+      if (!ok.includes(r.Day)) { r.Day = ok[0]; r._forged = true; }
+    }
+    return r;
+  });
+}
 /** When the punch happened: the time an admin set, otherwise SharePoint's own server time. */
 export const punchTime = (p: Row) => new Date(p.At || p._created);
 export type Kind = 'in' | 'out' | 'break_start' | 'break_end';
 
-export type Flag = 'outside' | 'no-location' | 'missing-out' | 'open-break' | 'admin' | 'changed';
+export type Flag = 'outside' | 'no-location' | 'missing-out' | 'open-break' | 'admin' | 'changed' | 'forged';
 export const FLAG_TEXT: Record<Flag, string> = {
   outside: 'Clocked in or out outside the worksite',
   'no-location': 'No location shared',
@@ -36,6 +59,7 @@ export const FLAG_TEXT: Record<Flag, string> = {
   'open-break': 'Break never ended',
   admin: 'Entered or changed by an admin',
   changed: 'Edited by the staff member outside the app',
+  forged: 'Added outside the app with a different time, day or name (corrected)',
 };
 
 export type Shift = {
@@ -60,6 +84,7 @@ export function shiftsFrom(punches: Row[], nowMs = Date.now()): Shift[] {
   const out: Shift[] = [];
   let cur: Shift | null = null;
   const flagPunch = (s: Shift, p: Row) => {
+    if (p._forged) s.flags.push('forged');
     if (p.Inside === 0) s.flags.push('outside');
     if (p.Inside === -1 && (p.Kind === 'in' || p.Kind === 'out')) s.flags.push('no-location');
     // Staff punches are never edited by the app as that staff member, so a later change
