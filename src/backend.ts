@@ -8,7 +8,7 @@ import { demoBackend } from './demo';
 
 export type ListName = 'Staff' | 'Locations' | 'Jobs' | 'Punches' | 'Approvals' | 'Settings';
 /** A list row: its fields plus SharePoint's own server-side created/modified times. */
-export type Row = Record<string, any> & { Key: string; _created: string; _modified: string; _modifiedBy?: string };
+export type Row = Record<string, any> & { Key: string; _created: string; _modified: string; _modifiedBy?: string; _createdBy?: string; _forged?: boolean };
 /** eq: exact matches; ge/le: text ranges (used for Day = YYYY-MM-DD). */
 export type Filter = { eq?: Record<string, string>; ge?: Record<string, string>; le?: Record<string, string> };
 export type Backend = {
@@ -87,11 +87,11 @@ async function itemsUrl(list: ListName) {
 
 const spIds = new Map<string, string>();
 type Who = { user?: { email?: string; displayName?: string } };
-type Item = { id: string; createdDateTime: string; lastModifiedDateTime: string; lastModifiedBy?: Who; fields: Record<string, any> };
+type Item = { id: string; createdDateTime: string; lastModifiedDateTime: string; createdBy?: Who; lastModifiedBy?: Who; fields: Record<string, any> };
 const toRow = (list: ListName, it: Item): Row => {
   spIds.set(`${list}:${it.fields.Key}`, it.id);
   return { ...it.fields, Key: it.fields.Key, _created: it.createdDateTime, _modified: it.lastModifiedDateTime,
-    _modifiedBy: it.lastModifiedBy?.user?.email?.toLowerCase() };
+    _modifiedBy: it.lastModifiedBy?.user?.email?.toLowerCase(), _createdBy: it.createdBy?.user?.email?.toLowerCase() };
 };
 const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
